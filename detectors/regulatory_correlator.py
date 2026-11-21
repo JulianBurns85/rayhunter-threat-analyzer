@@ -246,9 +246,9 @@ class RegulatoryEventCorrelator(BaseDetector):
                 description=(
                     f"Analysis of {WINDOW_DAYS}-day windows before and after "
                     f"{reg_event['label']} ({reg_event['ref']}) "
-                    f"{'reveals significant behavioral changes consistent with the operator '
+                    'reveals significant behavioral changes consistent with the operator '
                     'consciously responding to regulatory presence.' if has_response else
-                    'shows no significant change in attack patterns.'} "
+                    'shows no significant change in attack patterns.'
                     f"{'NEW CELL IDs appeared post-event. ' if new_cids else ''}"
                     f"{'Cell IDs disappeared post-event. ' if gone_cids else ''}"
                     f"This {'supports' if has_response else 'does not contradict'} the finding "
