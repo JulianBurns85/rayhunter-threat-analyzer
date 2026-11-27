@@ -1,5 +1,5 @@
 """
-time_quality.py (v4.4.3) — tag events whose timestamps cannot be trusted, and say which files.
+time_quality.py (v4.4.4) — tag events whose timestamps cannot be trusted.
 
 Why: parsers anchor "boot-relative" times to file mtime and some QMDL/PCAP time fields are garbage.
 Downstream span/rhythm/persistence maths then reports impossible things (e.g. 549 active days for a
@@ -8,9 +8,9 @@ event["timestamp_source"] so forensic_time.trusted_timestamp() can exclude them.
 
 Tags (first match wins; an existing parser-set timestamp_source is preserved):
   invalid            no parseable/plausible timestamp
-  out_of_window      outside analysis.capture_window [start, end]  (default 2026-01-01 .. 2026-12-31)
-  filename_mismatch  file is named by a Unix start epoch (Rayhunter style, e.g. 1792071242.pcapng) but
-                     the event is more than analysis.max_file_span_days after/before that start
+  out_of_window      outside analysis.capture_window [start, end]
+  filename_mismatch  file is named by a Unix start epoch (Rayhunter style) but the event
+                     is more than analysis.max_file_span_days away from that start
 
 Config (config.yaml):
   analysis:
@@ -21,9 +21,24 @@ from __future__ import annotations
 
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
+import logging
 
 from forensic_time import normalize_epoch_seconds
+
+log = logging.getLogger(__name__)
+
+# Common timestamp field names used by the parsers (extend as needed)
+DEFAULT_TS_KEYS: Sequence[str] = (
+    "timestamp",
+    "time",
+    "ts",
+    "event_time",
+    "start_time",
+    "datetime",
+    "ts_epoch",
+    "wall_time",
+)
 
 
 def _coerce_datetime(value: Any) -> Optional[datetime]:
@@ -35,7 +50,6 @@ def _coerce_datetime(value: Any) -> Optional[datetime]:
         return None
 
     try:
-        # Prefer the shared normalizer for numeric / epoch-like values
         if isinstance(value, (int, float)):
             return normalize_epoch_seconds(value)
 
@@ -44,11 +58,9 @@ def _coerce_datetime(value: Any) -> Optional[datetime]:
             if not s:
                 return None
 
-            # Pure numeric string → epoch
             if s.isdigit() or (s.startswith("-") and s[1:].isdigit()):
                 return normalize_epoch_seconds(float(s))
 
-            # ISO-like
             s2 = s.replace("Z", "+00:00")
             dt = datetime.fromisoformat(s2)
             if dt.tzinfo is None:
@@ -65,7 +77,6 @@ def _is_plausible(dt: Optional[datetime], window_start: datetime, window_end: da
     """Reject timestamps that are parseable but absurd relative to the analysis window."""
     if dt is None:
         return False
-    # Allow a small buffer outside the official window for clock skew / boot offsets
     buffer = timedelta(days=30)
     return (window_start - buffer) <= dt <= (window_end + buffer)
 
@@ -96,15 +107,14 @@ def _parse_window(window: Any) -> tuple[datetime, datetime]:
 
 def _filename_start_epoch(path: str | Path) -> Optional[datetime]:
     """
-    Extract Unix epoch from Rayhunter-style filenames like '1792071242.pcapng' or '1792071242.qmdl'.
-    Returns None if the stem is not a plausible epoch.
+    Extract Unix epoch from Rayhunter-style filenames like '1792071242.pcapng'.
+    Returns None if the stem is not a plausible epoch in the 2020–2030 range.
     """
     stem = Path(path).stem
     if not stem.isdigit():
         return None
     try:
         epoch = int(stem)
-        # Reject obviously non-epoch numbers (too small / too large for 2020-2030 range)
         if not (1_600_000_000 <= epoch <= 1_900_000_000):
             return None
         return datetime.fromtimestamp(epoch, tz=timezone.utc)
@@ -116,31 +126,30 @@ def tag_time_quality(
     events: List[Dict[str, Any]],
     file_path: str | Path,
     config: Optional[Dict[str, Any]] = None,
+    ts_keys: Sequence[str] = DEFAULT_TS_KEYS,
 ) -> None:
     """
     Mutates events in place, setting event["timestamp_source"] when the timestamp
     cannot be trusted. Existing parser-set values are left untouched.
 
     Args:
-        events: list of event dicts (must contain a timestamp field; common keys tried)
-        file_path: path of the source file (used for filename_mismatch check)
-        config: full config dict or just the 'analysis' section; None uses defaults
+        events: list of event dicts
+        file_path: path of the source file (used for filename_mismatch)
+        config: full config dict or the 'analysis' section; None uses defaults
+        ts_keys: sequence of field names to try when looking for a timestamp
     """
     if not events:
         return
 
-    analysis = {}
-    if config:
-        analysis = config.get("analysis", config) if isinstance(config, dict) else {}
+    analysis: Dict[str, Any] = {}
+    if isinstance(config, dict):
+        analysis = config.get("analysis", config)
 
     window_start, window_end = _parse_window(analysis.get("capture_window"))
     max_span_days = int(analysis.get("max_file_span_days", 14))
     max_span = timedelta(days=max_span_days)
 
     file_start = _filename_start_epoch(file_path)
-
-    # Common timestamp field names used by the parsers
-    ts_keys = ("timestamp", "time", "ts", "event_time", "start_time", "datetime")
 
     for event in events:
         # Preserve any timestamp_source already set by a parser
@@ -165,34 +174,47 @@ def tag_time_quality(
             event["timestamp_source"] = "out_of_window"
             continue
 
-        # 3. filename_mismatch (only when the file itself is named by an epoch)
+        # 3. filename_mismatch
         if file_start is not None:
             delta = abs(dt - file_start)
             if delta > max_span:
                 event["timestamp_source"] = "filename_mismatch"
                 continue
 
-        # Timestamp looks good — leave timestamp_source unset (or explicitly mark trusted)
-        # Downstream trusted_timestamp() treats missing / "trusted" as usable.
-        # Uncomment the next line if you prefer an explicit positive tag:
-        # event["timestamp_source"] = "trusted"
+        # Timestamp looks good — leave timestamp_source unset
+        # (trusted_timestamp() treats missing as usable)
 
 
-# ---------------------------------------------------------------------------
-# Convenience helper used by some callers
-# ---------------------------------------------------------------------------
 def apply_to_file(
     events: List[Dict[str, Any]],
     file_path: str | Path,
     config_path: Optional[str | Path] = None,
+    ts_keys: Sequence[str] = DEFAULT_TS_KEYS,
 ) -> None:
     """Load config.yaml (if present) and run tag_time_quality."""
     config = None
     if config_path and Path(config_path).is_file():
         try:
-            import yaml  # optional dependency
+            import yaml
             with open(config_path, "r", encoding="utf-8") as f:
                 config = yaml.safe_load(f)
-        except Exception:
-            config = None
-    tag_time_quality(events, file_path, config)
+        except ImportError:
+            log.warning("PyYAML not installed; using default capture window")
+        except Exception as exc:
+            log.warning("Failed to load config from %s: %s", config_path, exc)
+
+    tag_time_quality(events, file_path, config, ts_keys=ts_keys)
+
+
+if __name__ == "__main__":
+    # Tiny smoke test
+    logging.basicConfig(level=logging.INFO)
+    sample = [
+        {"timestamp": "2026-10-15T12:00:00Z"},
+        {"timestamp": "2025-01-01T00:00:00Z"},          # out of window
+        {"timestamp": "garbage"},                       # invalid
+        {"ts": 1792071242},                             # epoch
+    ]
+    tag_time_quality(sample, "1792071242.pcapng")
+    for e in sample:
+        print(e)
