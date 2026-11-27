@@ -1,5 +1,5 @@
 """
-time_quality.py (v4.4.4) — tag events whose timestamps cannot be trusted.
+time_quality.py (v4.4.5) — tag events whose timestamps cannot be trusted.
 
 Why: parsers anchor "boot-relative" times to file mtime and some QMDL/PCAP time fields are garbage.
 Downstream span/rhythm/persistence maths then reports impossible things (e.g. 549 active days for a
@@ -40,6 +40,10 @@ DEFAULT_TS_KEYS: Sequence[str] = (
     "wall_time",
 )
 
+# Broad plausibility window (independent of analysis.capture_window)
+_PLAUSIBLE_START = datetime(2020, 1, 1, tzinfo=timezone.utc)
+_PLAUSIBLE_END = datetime(2035, 1, 1, tzinfo=timezone.utc)
+
 
 def _coerce_datetime(value: Any) -> Optional[datetime]:
     """
@@ -51,34 +55,38 @@ def _coerce_datetime(value: Any) -> Optional[datetime]:
 
     try:
         if isinstance(value, (int, float)):
-            return normalize_epoch_seconds(value)
-
-        if isinstance(value, str):
+            dt = normalize_epoch_seconds(value)
+        elif isinstance(value, str):
             s = value.strip()
             if not s:
                 return None
-
             if s.isdigit() or (s.startswith("-") and s[1:].isdigit()):
-                return normalize_epoch_seconds(float(s))
+                dt = normalize_epoch_seconds(float(s))
+            else:
+                s2 = s.replace("Z", "+00:00")
+                dt = datetime.fromisoformat(s2)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                dt = dt.astimezone(timezone.utc)
+        else:
+            return None
 
-            s2 = s.replace("Z", "+00:00")
-            dt = datetime.fromisoformat(s2)
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            return dt.astimezone(timezone.utc)
+        # Ensure timezone-aware UTC
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
 
     except (ValueError, OverflowError, OSError, TypeError, AttributeError):
         return None
 
-    return None
 
-
-def _is_plausible(dt: Optional[datetime], window_start: datetime, window_end: datetime) -> bool:
-    """Reject timestamps that are parseable but absurd relative to the analysis window."""
+def _is_plausible(dt: Optional[datetime]) -> bool:
+    """True if the datetime is parseable and falls in a broadly reasonable range."""
     if dt is None:
         return False
-    buffer = timedelta(days=30)
-    return (window_start - buffer) <= dt <= (window_end + buffer)
+    return _PLAUSIBLE_START <= dt <= _PLAUSIBLE_END
 
 
 def _parse_window(window: Any) -> tuple[datetime, datetime]:
@@ -145,76 +153,4 @@ def tag_time_quality(
     if isinstance(config, dict):
         analysis = config.get("analysis", config)
 
-    window_start, window_end = _parse_window(analysis.get("capture_window"))
-    max_span_days = int(analysis.get("max_file_span_days", 14))
-    max_span = timedelta(days=max_span_days)
-
-    file_start = _filename_start_epoch(file_path)
-
-    for event in events:
-        # Preserve any timestamp_source already set by a parser
-        if event.get("timestamp_source"):
-            continue
-
-        raw_ts = None
-        for key in ts_keys:
-            if key in event:
-                raw_ts = event[key]
-                break
-
-        dt = _coerce_datetime(raw_ts)
-
-        # 1. invalid
-        if dt is None or not _is_plausible(dt, window_start, window_end):
-            event["timestamp_source"] = "invalid"
-            continue
-
-        # 2. out_of_window
-        if not (window_start <= dt <= window_end):
-            event["timestamp_source"] = "out_of_window"
-            continue
-
-        # 3. filename_mismatch
-        if file_start is not None:
-            delta = abs(dt - file_start)
-            if delta > max_span:
-                event["timestamp_source"] = "filename_mismatch"
-                continue
-
-        # Timestamp looks good — leave timestamp_source unset
-        # (trusted_timestamp() treats missing as usable)
-
-
-def apply_to_file(
-    events: List[Dict[str, Any]],
-    file_path: str | Path,
-    config_path: Optional[str | Path] = None,
-    ts_keys: Sequence[str] = DEFAULT_TS_KEYS,
-) -> None:
-    """Load config.yaml (if present) and run tag_time_quality."""
-    config = None
-    if config_path and Path(config_path).is_file():
-        try:
-            import yaml
-            with open(config_path, "r", encoding="utf-8") as f:
-                config = yaml.safe_load(f)
-        except ImportError:
-            log.warning("PyYAML not installed; using default capture window")
-        except Exception as exc:
-            log.warning("Failed to load config from %s: %s", config_path, exc)
-
-    tag_time_quality(events, file_path, config, ts_keys=ts_keys)
-
-
-if __name__ == "__main__":
-    # Tiny smoke test
-    logging.basicConfig(level=logging.INFO)
-    sample = [
-        {"timestamp": "2026-10-15T12:00:00Z"},
-        {"timestamp": "2025-01-01T00:00:00Z"},          # out of window
-        {"timestamp": "garbage"},                       # invalid
-        {"ts": 1792071242},                             # epoch
-    ]
-    tag_time_quality(sample, "1792071242.pcapng")
-    for e in sample:
-        print(e)
+    window_start, window_end = _parse_window(analysis.get("
