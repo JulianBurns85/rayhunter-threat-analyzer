@@ -11,6 +11,7 @@ Tags (first match wins; an existing parser-set timestamp_source is preserved):
   out_of_window      outside analysis.capture_window [start, end]  (default 2026-01-01 .. 2026-12-31)
   filename_mismatch  file is named by a Unix start epoch (Rayhunter style, e.g. 1792071242.pcapng) but
                      the event is more than analysis.max_file_span_days after/before that start
+
 Config (config.yaml):
   analysis:
     capture_window: ["2026-01-01", "2026-12-31"]
@@ -18,7 +19,7 @@ Config (config.yaml):
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -28,152 +29,170 @@ from forensic_time import normalize_epoch_seconds
 def _coerce_datetime(value: Any) -> Optional[datetime]:
     """
     Best-effort conversion to timezone-aware UTC datetime.
+    Returns None on any failure (including out-of-range epochs).
     """
     if value is None:
         return None
 
     try:
-        # Numeric epoch seconds/milliseconds
+        # Prefer the shared normalizer for numeric / epoch-like values
         if isinstance(value, (int, float)):
-            val = float(value)
-            # Support millisecond timestamps if very large
-            if abs(val) > 1_000_000_000_000:
-                val /= 1000.0
-            return datetime.fromtimestamp(val, tz=timezone.utc)
+            return normalize_epoch_seconds(value)
 
-        # Strings
         if isinstance(value, str):
             s = value.strip()
             if not s:
                 return None
 
-            # Handle common epoch formats
+            # Pure numeric string → epoch
             if s.isdigit() or (s.startswith("-") and s[1:].isdigit()):
-                try:
-                    epoch = float(s)
-                    if abs(epoch) > 1_000_000_000_000:
-                        epoch /= 1000.0
-                    return datetime.fromtimestamp(epoch, tz=timezone.utc)
-                except (ValueError, OverflowError, OSError):
-                    pass
+                return normalize_epoch_seconds(float(s))
 
-            # ISO-like strings
+            # ISO-like
             s2 = s.replace("Z", "+00:00")
             dt = datetime.fromisoformat(s2)
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
             return dt.astimezone(timezone.utc)
 
-        # datetime/date objects
-        if hasattr(value, "timestamp"):
-            dt = value
-            if dt.tzinfo is None:
-                dt = dt.replace(tzinfo=timezone.utc)
-            return dt.astimezone(timezone.utc)
-
-        return None
-    except (TypeError, ValueError, OSError, OverflowError):
+    except (ValueError, OverflowError, OSError, TypeError, AttributeError):
         return None
 
-
-def _epoch(ts: Any) -> Optional[float]:
-    """
-    Normalize an event timestamp to UTC epoch seconds.
-    Returns None for unparseable timestamps.
-    """
-    if ts is None:
-        return None
-
-    try:
-        dt = _coerce_datetime(ts)
-        if dt is None:
-            return None
-        return normalize_epoch_seconds(dt.timestamp())
-    except (ValueError, OSError, OverflowError):
-        return None
-
-
-def _name_epoch(source_file: str) -> Optional[float]:
-    """
-    Extract a Unix epoch from a Rayhunter-style filename, e.g.:
-      1792071242.pcapng -> 1792071242
-      29.pcapng -> no match (not a 9-10 digit file epoch)
-    """
-    stem = Path(str(source_file)).stem
-    if stem.isdigit() and 9 <= len(stem) <= 10:
-        return normalize_epoch_seconds(float(stem))
     return None
 
 
-def audit_and_tag(events: List[Dict], cfg: dict) -> List[Dict]:
+def _is_plausible(dt: Optional[datetime], window_start: datetime, window_end: datetime) -> bool:
+    """Reject timestamps that are parseable but absurd relative to the analysis window."""
+    if dt is None:
+        return False
+    # Allow a small buffer outside the official window for clock skew / boot offsets
+    buffer = timedelta(days=30)
+    return (window_start - buffer) <= dt <= (window_end + buffer)
+
+
+def _parse_window(window: Any) -> tuple[datetime, datetime]:
+    """Parse capture_window config into UTC datetimes. Falls back to 2026 full year."""
+    default_start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    default_end = datetime(2026, 12, 31, 23, 59, 59, tzinfo=timezone.utc)
+
+    if not isinstance(window, (list, tuple)) or len(window) != 2:
+        return default_start, default_end
+
+    try:
+        start = datetime.fromisoformat(str(window[0]).replace("Z", "+00:00"))
+        end = datetime.fromisoformat(str(window[1]).replace("Z", "+00:00"))
+        if start.tzinfo is None:
+            start = start.replace(tzinfo=timezone.utc)
+        if end.tzinfo is None:
+            end = end.replace(tzinfo=timezone.utc)
+        start = start.astimezone(timezone.utc)
+        end = end.astimezone(timezone.utc)
+        if start > end:
+            return default_start, default_end
+        return start, end
+    except (ValueError, TypeError):
+        return default_start, default_end
+
+
+def _filename_start_epoch(path: str | Path) -> Optional[datetime]:
     """
-    Audit events and attach timestamp_source tags when they are untrusted.
-
-    Returns a list of per-file summary rows, as used by print_audit().
+    Extract Unix epoch from Rayhunter-style filenames like '1792071242.pcapng' or '1792071242.qmdl'.
+    Returns None if the stem is not a plausible epoch.
     """
-    a = (cfg or {}).get("analysis", {}) or {}
-    w0, w1 = a.get("capture_window", ["2026-01-01", "2026-12-31"])
-    lo = datetime.fromisoformat(str(w0)).replace(tzinfo=timezone.utc).timestamp()
-    hi = datetime.fromisoformat(str(w1)).replace(tzinfo=timezone.utc).timestamp() + 86400
-    max_span = float(a.get("max_file_span_days", 14)) * 86400
-
-    files: Dict[str, Dict] = {}
-    for e in events:
-        f = str(e.get("source_file", "?"))
-        row = files.setdefault(
-            f,
-            {
-                "file": f,
-                "events": 0,
-                "tagged": 0,
-                "first": None,
-                "last": None,
-                "name_epoch": _name_epoch(f),
-                "tags": {},
-            },
-        )
-        row["events"] += 1
-
-        # Prefer explicit timestamp field, then time, then ts
-        t = _epoch(e.get("timestamp") or e.get("time") or e.get("ts"))
-        tag = None
-
-        if t is None:
-            tag = "invalid"
-        else:
-            row["first"] = t if row["first"] is None else min(row["first"], t)
-            row["last"] = t if row["last"] is None else max(row["last"], t)
-
-            if not (lo <= t <= hi):
-                tag = "out_of_window"
-            elif row["name_epoch"] is not None and not (-3600 <= t - row["name_epoch"] <= max_span):
-                tag = "filename_mismatch"
-
-        # Preserve parser-set timestamps -> first match wins
-        if tag and not e.get("timestamp_source"):
-            e["timestamp_source"] = tag
-            row["tagged"] += 1
-            row["tags"][tag] = row["tags"].get(tag, 0) + 1
-
-    return list(files.values())
+    stem = Path(path).stem
+    if not stem.isdigit():
+        return None
+    try:
+        epoch = int(stem)
+        # Reject obviously non-epoch numbers (too small / too large for 2020-2030 range)
+        if not (1_600_000_000 <= epoch <= 1_900_000_000):
+            return None
+        return datetime.fromtimestamp(epoch, tz=timezone.utc)
+    except (ValueError, OverflowError, OSError):
+        return None
 
 
-def print_audit(rows: List[Dict]) -> None:
-    total = sum(r["events"] for r in rows)
-    tagged = sum(r["tagged"] for r in rows)
-    bad = [r for r in rows if r["tagged"]]
+def tag_time_quality(
+    events: List[Dict[str, Any]],
+    file_path: str | Path,
+    config: Optional[Dict[str, Any]] = None,
+) -> None:
+    """
+    Mutates events in place, setting event["timestamp_source"] when the timestamp
+    cannot be trusted. Existing parser-set values are left untouched.
 
-    print(
-        f"\n  [TIME] {tagged:,} of {total:,} events "
-        f"({(tagged / total * 100 if total else 0):.1f}%) "
-        f"have untrusted timestamps in {len(bad)} of {len(rows)} files "
-        f"(excluded from span/rhythm maths; timestamps unchanged)."
-    )
+    Args:
+        events: list of event dicts (must contain a timestamp field; common keys tried)
+        file_path: path of the source file (used for filename_mismatch check)
+        config: full config dict or just the 'analysis' section; None uses defaults
+    """
+    if not events:
+        return
 
-    for r in sorted(bad, key=lambda r: -r["tagged"])[:10]:
-        fmt = lambda t: datetime.fromtimestamp(t, tz=timezone.utc).strftime("%Y-%m-%d") if t else "?"
-        print(f"    {Path(r['file']).name}: {r['tagged']:,}/{r['events']:,} {r['tags']} "
-              f"range {fmt(r['first'])}..{fmt(r['last'])}")
+    analysis = {}
+    if config:
+        analysis = config.get("analysis", config) if isinstance(config, dict) else {}
 
-    if len(bad) > 10:
-        print(f"    ... and {len(bad) - 10} more file(s)")
+    window_start, window_end = _parse_window(analysis.get("capture_window"))
+    max_span_days = int(analysis.get("max_file_span_days", 14))
+    max_span = timedelta(days=max_span_days)
+
+    file_start = _filename_start_epoch(file_path)
+
+    # Common timestamp field names used by the parsers
+    ts_keys = ("timestamp", "time", "ts", "event_time", "start_time", "datetime")
+
+    for event in events:
+        # Preserve any timestamp_source already set by a parser
+        if event.get("timestamp_source"):
+            continue
+
+        raw_ts = None
+        for key in ts_keys:
+            if key in event:
+                raw_ts = event[key]
+                break
+
+        dt = _coerce_datetime(raw_ts)
+
+        # 1. invalid
+        if dt is None or not _is_plausible(dt, window_start, window_end):
+            event["timestamp_source"] = "invalid"
+            continue
+
+        # 2. out_of_window
+        if not (window_start <= dt <= window_end):
+            event["timestamp_source"] = "out_of_window"
+            continue
+
+        # 3. filename_mismatch (only when the file itself is named by an epoch)
+        if file_start is not None:
+            delta = abs(dt - file_start)
+            if delta > max_span:
+                event["timestamp_source"] = "filename_mismatch"
+                continue
+
+        # Timestamp looks good — leave timestamp_source unset (or explicitly mark trusted)
+        # Downstream trusted_timestamp() treats missing / "trusted" as usable.
+        # Uncomment the next line if you prefer an explicit positive tag:
+        # event["timestamp_source"] = "trusted"
+
+
+# ---------------------------------------------------------------------------
+# Convenience helper used by some callers
+# ---------------------------------------------------------------------------
+def apply_to_file(
+    events: List[Dict[str, Any]],
+    file_path: str | Path,
+    config_path: Optional[str | Path] = None,
+) -> None:
+    """Load config.yaml (if present) and run tag_time_quality."""
+    config = None
+    if config_path and Path(config_path).is_file():
+        try:
+            import yaml  # optional dependency
+            with open(config_path, "r", encoding="utf-8") as f:
+                config = yaml.safe_load(f)
+        except Exception:
+            config = None
+    tag_time_quality(events, file_path, config)
