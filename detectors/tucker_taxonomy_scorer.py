@@ -254,8 +254,9 @@ class TuckerTaxonomyScorer(BaseDetector):
             ),
             evidence=evidence,
             hardware_hint=(
-                f"IER {ier:.1f}% consistent with confirmed IMSI catcher deployment. "
-                (f"Exceeds legitimate network maximum by {ier_vs_legit:.1f}%." if ier_vs_legit > 0 else f"Below legitimate network maximum by {abs(ier_vs_legit):.1f}%.")
+                f"IER {ier:.1f}% is above the legitimate network maximum by {ier_vs_legit:.1f}%."
+                if ier_vs_legit > 0
+                else f"IER {ier:.1f}% is within the legitimate network maximum (margin {abs(ier_vs_legit):.1f}%)."
             ),
             action=(
                 "1. Interpret IER in context of total NAS message count and SIM registration state.\n"
