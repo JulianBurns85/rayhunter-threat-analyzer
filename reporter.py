@@ -163,10 +163,74 @@ class ThreatReporter:
         else:
             self._correlator = None
 
+        # ── Coverage metrics (prevents absent evidence looking CLEAN) ──
+        unique_sessions = set()
+        nas_count = 0
+        auth_count = 0
+        gps_count = 0
+        plmns = set()
+        for _e in events:
+            if not isinstance(_e, dict):
+                continue
+            _sf = str(_e.get("source_file") or _e.get("session_id") or "")
+            if _sf:
+                unique_sessions.add(Path(_sf).stem.replace("-gps", ""))
+            _msg = str(_e.get("message") or _e.get("msg_type") or _e.get("protocol") or "").lower()
+            if "nas" in _msg or "attach" in _msg or "identity" in _msg or "securitymode" in _msg:
+                nas_count += 1
+            if "auth" in _msg or "securitymode" in _msg or "security_mode" in _msg:
+                auth_count += 1
+            if _e.get("lat") is not None or _e.get("latitude") is not None or "gps" in str(_e.get("type", "")).lower():
+                gps_count += 1
+            _mcc, _mnc = _e.get("mcc"), _e.get("mnc")
+            if _mcc and _mnc:
+                plmns.add(f"{_mcc}-{_mnc}")
+
+        coverage = {
+            "unique_sessions": len(unique_sessions) or len(sessions),
+            "nas_messages": nas_count,
+            "authentications_observed": auth_count,
+            "gps_fixes": gps_count,
+            "plmns_seen": sorted(plmns),
+        }
+
+        # ── Assemble report ─────────────────────────────────────────── ───────────────────────────────────────────
+        # ── Coverage metrics (prevents absent evidence looking CLEAN) ──
+        unique_sessions = set()
+        nas_count = 0
+        auth_count = 0
+        gps_count = 0
+        plmns = set()
+        for _e in events:
+            if not isinstance(_e, dict):
+                continue
+            _sf = str(_e.get("source_file") or _e.get("session_id") or "")
+            if _sf:
+                unique_sessions.add(Path(_sf).stem.replace("-gps", ""))
+            _msg = str(_e.get("message") or _e.get("msg_type") or _e.get("protocol") or "").lower()
+            if "nas" in _msg or "attach" in _msg or "identity" in _msg or "securitymode" in _msg:
+                nas_count += 1
+            if "auth" in _msg or "securitymode" in _msg or "security_mode" in _msg:
+                auth_count += 1
+            if _e.get("lat") is not None or _e.get("latitude") is not None or "gps" in str(_e.get("type", "")).lower():
+                gps_count += 1
+            _mcc, _mnc = _e.get("mcc"), _e.get("mnc")
+            if _mcc and _mnc:
+                plmns.add(f"{_mcc}-{_mnc}")
+
+        coverage = {
+            "unique_sessions": len(unique_sessions) or len(sessions),
+            "nas_messages": nas_count,
+            "authentications_observed": auth_count,
+            "gps_fixes": gps_count,
+            "plmns_seen": sorted(plmns),
+        }
+
         # ── Assemble report ───────────────────────────────────────────
         report = {
             "generated_at": datetime.now(tz=timezone.utc).isoformat(),
             "analysis_duration_seconds": round(elapsed, 2),
+            "coverage": coverage,
             "summary": {
                 "threat_level": threat_level,
                 "total_findings": len(findings_sorted),
@@ -224,6 +288,17 @@ class ThreatReporter:
             title="[bold]Rayhunter Threat Analysis Report[/bold]",
             border_style=level_colour.replace("bold ", ""),
         ))
+
+        cov = report.get("coverage", {})
+        if cov:
+            plmn_str = ", ".join(cov.get("plmns_seen", [])) or "none decoded"
+            gps_str = f"{cov.get('gps_fixes', 0)} fixes" if cov.get("gps_fixes", 0) > 0 else "absent (0 fixes)"
+            c.print(
+                f"  [dim]COVERAGE: Sessions: {cov.get('unique_sessions', 0)} | "
+                f"NAS: {cov.get('nas_messages', 0)} | "
+                f"Auth/SMC: {cov.get('authentications_observed', 0)} | "
+                f"GPS: {gps_str} | PLMNs: {plmn_str}[/dim]"
+            )
 
         # ── Severity breakdown ────────────────────────────────────────
         if summary["severity_breakdown"]:
@@ -383,6 +458,11 @@ class ThreatReporter:
         summary = report["summary"]
         print(f"\n{'='*62}")
         print(f"THREAT LEVEL: {summary['threat_level']}")
+        cov = report.get("coverage", {})
+        if cov:
+            plmn_str = ", ".join(cov.get("plmns_seen", [])) or "none decoded"
+            gps_str = f"{cov.get('gps_fixes', 0)} fixes" if cov.get("gps_fixes", 0) > 0 else "absent (0 fixes)"
+            print(f"COVERAGE: Sessions: {cov.get('unique_sessions', 0)} | NAS: {cov.get('nas_messages', 0)} | Auth/SMC: {cov.get('authentications_observed', 0)} | GPS: {gps_str} | PLMNs: {plmn_str}")
         print(
             f"Findings: {summary['total_findings']} | "
             f"Events: {summary['total_events_analyzed']}"
