@@ -39,6 +39,8 @@ Usage
 """
 
 from __future__ import annotations
+from bisect import bisect_left, bisect_right
+from functools import lru_cache
 
 import re
 from collections import defaultdict
@@ -57,6 +59,7 @@ _MNC_CARRIER = {
 }
 
 
+@lru_cache(maxsize=65536)
 def _parse_ts(ts_str: str) -> float | None:
     if not ts_str:
         return None
@@ -261,13 +264,15 @@ class SessionOverlapCorrelator:
                 continue
             carrier = self.session_meta[sid]["carrier"]
             for evt in events:
+                msg = evt.get("message", "") or ""
+                if not msg:
+                    continue
+                m   = _CID_RE.search(msg)
+                if not m:
+                    continue
                 ts  = evt.get("timestamp") or evt.get("packet_timestamp") or ""
                 ep  = _parse_ts(ts)
                 if ep is None:
-                    continue
-                msg = evt.get("message", "") or ""
-                m   = _CID_RE.search(msg)
-                if not m:
                     continue
                 session_cid_events[sid].append(
                     (ep, m.group(1), m.group(2), carrier)
@@ -277,13 +282,16 @@ class SessionOverlapCorrelator:
 
         for sid_a, sid_b in self.parallel_pairs:
             events_a = session_cid_events.get(sid_a, [])
-            events_b = session_cid_events.get(sid_b, [])
+            events_b = sorted(session_cid_events.get(sid_b, []), key=lambda x: x[0])
+            if not events_a or not events_b:
+                continue
+            epochs_b = [e[0] for e in events_b]
 
             for ep_a, cid_a, tac_a, car_a in events_a:
-                for ep_b, cid_b, tac_b, car_b in events_b:
+                lo = bisect_left(epochs_b, ep_a - self.gap_seconds)
+                hi = bisect_right(epochs_b, ep_a + self.gap_seconds)
+                for ep_b, cid_b, tac_b, car_b in events_b[lo:hi]:
                     gap = abs(ep_a - ep_b)
-                    if gap > self.gap_seconds:
-                        continue
 
                     # Deduplicate (same pair within 1 second)
                     pair_key = (

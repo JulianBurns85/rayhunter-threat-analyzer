@@ -210,7 +210,7 @@ class SilentPeriodDetector(BaseDetector):
             ),
             action=(
                 "1. Regulatory-correlated gaps are strong evidence of operator awareness.\n"
-                "2. Include gap timeline in AFP submission alongside regulatory event dates.\n"
+                "2. Verify whether silence periods correspond to device power-off, idle mode, or coverage loss.\n"
                 "3. The duration of post-regulatory silence may indicate threat assessment by operator.\n"
                 "4. Cross-reference with operator rhythm profile for business hours gaps.\n"
                 "5. Any gap followed by new CID cluster = deliberate reconfiguration."

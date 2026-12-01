@@ -231,7 +231,7 @@ class AttackCampaignSegmenter(BaseDetector):
                 f"across the corpus. Campaigns are separated by gaps exceeding "
                 f"{CAMPAIGN_GAP_HOURS:.0f} hours. "
                 f"{'Campaigns show escalating intensity pattern. ' if len(campaigns) >= 2 and campaigns[-1]['daily_events'] > campaigns[0]['daily_events'] else ''}"
-                f"This structured campaign analysis provides the AFP with a "
+                f"This temporal segmentation groups events into "
                 f"clear narrative of surveillance operations over time, with "
                 f"each campaign independently scored and regulatory triggers identified."
             ),
@@ -243,14 +243,14 @@ class AttackCampaignSegmenter(BaseDetector):
             ),
             evidence=evidence,
             hardware_hint=(
-                f"Sustained multi-campaign surveillance across "
+                f"Temporal campaign span across "
                 f"{(min(ts_events[-1][0],_VALID_MAX)-max(ts_events[0][0],_VALID_MIN))/86400:.0f} days. "
                 f"Not consistent with testing or accidental interference."
             ),
             action=(
-                "1. Present campaign timeline as chronological narrative in AFP submission.\n"
-                "2. Each campaign with trigger event shows conscious operational response.\n"
-                "3. Escalation pattern demonstrates platform becoming more aggressive.\n"
+                "1. Review campaign timeline alongside capture coverage and SIM state.\n"
+                "2. Check whether any campaign boundary correlates with known local events.\n"
+                "3. Verify whether activity changes reflect normal carrier load or UE mobility.\n"
                 "4. Include campaign table in executive summary for non-technical readers.\n"
                 "5. Cross-reference campaign boundaries with operator rhythm shifts."
             ),

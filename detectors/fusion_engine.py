@@ -54,6 +54,11 @@ class PlatformFusionEngine:
         self.platforms[p.platform_id] = p
 
         for f in all_findings:
+            sev = str(_get(f, "severity", "INFO")).upper()
+            prov = str(_get(f, "provenance", "MEASURED")).upper()
+            title_chk = str(_get(f, "title", "")).lower()
+            if sev == "INFO" or "not rotation" in title_chk or "downgraded" in title_chk or prov in ("HISTORICAL", "PENDING", "INFERRED"):
+                continue
             detector = _get(f, "detector").lower()
             title = _get(f, "title").lower()
             desc = _get(f, "description")
