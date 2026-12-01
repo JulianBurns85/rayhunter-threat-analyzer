@@ -98,3 +98,6 @@ dumpstate_*
 main_entry.txt
 version.txt
 scat/
+pasted-text.txt
+rayhunter_report_*.json
+*.kml

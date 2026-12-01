@@ -205,14 +205,14 @@ class HeuristicScorerDetector:
                 status="CONFIRMED",
                 evidence=(
                     f"{imeisv_count} IMSI/IMEISV Identity Request event(s). "
-                    f"Exceeds 3GPP TS 24.301 Ã‚Â§5.4.4 limit of Ã¢â€°Â¤2 per attach. "
+                    f"Exceeds 3GPP TS 24.301 §5.4.4 limit of ≤2 per attach. "
                     f"YAICD P7 score = 2.0 (Ziayi et al. 2021). "
                     f"Unprovoked Identity Requests confirm active IMSI catcher operation."
                 ),
                 academic_source=(
                     "Ziayi et al. 2021 (YAICD P7); "
                     "Kareem 2023 (IJRITCC); "
-                    "3GPP TS 24.301 Ã‚Â§5.4.4"
+                    "3GPP TS 24.301 §5.4.4"
                 ),
                 yaicd_param="P7_imeisv_harvest",
                 yaicd_score=2.0,
@@ -509,7 +509,7 @@ class HeuristicScorerDetector:
                     f"Outside all standard 3GPP TS 36.101 LTE band allocations."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.1; "
+                    "IMSI Catchers Survey 2015 §4.1.1; "
                     "Dabrowski et al. 2014"
                 ),
             )
@@ -522,7 +522,7 @@ class HeuristicScorerDetector:
                 "EARFCN 16384 (confirmed rogue) present in prior captures Ã¢â‚¬â€ "
                 "run against full archive for complete picture."
             ),
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.1",
+            academic_source="IMSI Catchers Survey 2015 §4.1.1",
         )
 
     def _h2_unusual_cid(self, ctx: dict) -> HeuristicResult:
@@ -552,7 +552,7 @@ class HeuristicScorerDetector:
                     f"Cross-carrier presence confirms synthetic origin."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.2; "
+                    "IMSI Catchers Survey 2015 §4.1.2; "
                     "Dabrowski et al. 2014"
                 ),
             )
@@ -564,7 +564,7 @@ class HeuristicScorerDetector:
                 "No rogue Cell ID findings. "
                 "Enable OpenCelliD lookup in config.yaml for auto-verification."
             ),
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.2",
+            academic_source="IMSI Catchers Survey 2015 §4.1.2",
         )
 
     def _h3_unusual_parameters(self, ctx: dict) -> HeuristicResult:
@@ -585,7 +585,7 @@ class HeuristicScorerDetector:
                     f"Legitimate LTE uses dynamic load-dependent timers."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.3; "
+                    "IMSI Catchers Survey 2015 §4.1.3; "
                     "Ziayi et al. 2021 P14"
                 ),
                 yaicd_param="P14_t3212_anomaly",
@@ -600,7 +600,7 @@ class HeuristicScorerDetector:
                 "Run against full PCAPNG archive Ã¢â‚¬â€ rrc_periodicity.py installed, "
                 "210.2s / 610.6s signatures will be detected in larger datasets."
             ),
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.3",
+            academic_source="IMSI Catchers Survey 2015 §4.1.3",
         )
 
     def _h4_no_forced_downgrade(self, ctx: dict) -> HeuristicResult:
@@ -629,7 +629,7 @@ class HeuristicScorerDetector:
                 academic_source=(
                     "Sumailov 2023 (Univ. Tartu BSc); "
                     "Kareem 2023 (IJRITCC); "
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.4"
+                    "IMSI Catchers Survey 2015 §4.1.4"
                 ),
             )
         return HeuristicResult(
@@ -643,7 +643,7 @@ class HeuristicScorerDetector:
             ),
             academic_source=(
                 "Sumailov 2023 (Univ. Tartu BSc); "
-                "IMSI Catchers Survey 2015 Ã‚Â§4.1.4"
+                "IMSI Catchers Survey 2015 §4.1.4"
             ),
         )
 
@@ -658,7 +658,7 @@ class HeuristicScorerDetector:
                 "GSM/UMTS downgrade attack not required Ã¢â‚¬â€ absence consistent "
                 "with Harris hardware profile."
             ),
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.5",
+            academic_source="IMSI Catchers Survey 2015 §4.1.5",
         )
 
     def _h6_eea0(self, ctx: dict) -> HeuristicResult:
@@ -687,7 +687,7 @@ class HeuristicScorerDetector:
                 evidence=(
                     f"{eea0_n:,} EEA0+EIA0 null-cipher Security Mode Commands. "
                     f"Primary signature of active MitM IMSI catcher operation. "
-                    f"Violates 3GPP TS 33.401 Ã‚Â§5.1.3.2 "
+                    f"Violates 3GPP TS 33.401 §5.1.3.2 "
                     f"(EIA0 prohibited in normal operation). "
                     f"Traffic transmitted in PLAINTEXT with no tamper detection. "
                     f"Profile: non-transparent-proxy "
@@ -695,8 +695,8 @@ class HeuristicScorerDetector:
                 ),
                 academic_source=(
                     "Kareem 2023 (IJRITCC); "
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.6; "
-                    "3GPP TS 33.401 Ã‚Â§5.1.3.2"
+                    "IMSI Catchers Survey 2015 §4.1.6; "
+                    "3GPP TS 33.401 §5.1.3.2"
                 ),
             )
         return HeuristicResult(
@@ -714,7 +714,7 @@ class HeuristicScorerDetector:
             ),
             academic_source=(
                 "Kareem 2023 (IJRITCC); "
-                "IMSI Catchers Survey 2015 Ã‚Â§4.1.6"
+                "IMSI Catchers Survey 2015 §4.1.6"
             ),
         )
 
@@ -732,7 +732,7 @@ class HeuristicScorerDetector:
                     f"handover to legitimate towers."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.7; "
+                    "IMSI Catchers Survey 2015 §4.1.7; "
                     "Dabrowski et al. 2014"
                 ),
             )
@@ -744,7 +744,7 @@ class HeuristicScorerDetector:
                 "Cannot confirm from PCAPNG without baseband-level "
                 "neighbour list access. QMDL deep-decode required."
             ),
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.7",
+            academic_source="IMSI Catchers Survey 2015 §4.1.7",
         )
 
     def _h8_traffic_forwarding(self, ctx: dict) -> HeuristicResult:
@@ -767,7 +767,7 @@ class HeuristicScorerDetector:
                     "(Federal Customer only Ã¢â‚¬â€ GCSD Price List 2008)."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.8; "
+                    "IMSI Catchers Survey 2015 §4.1.8; "
                     "Harris GCSD Price List 2008"
                 ),
             )
@@ -781,7 +781,7 @@ class HeuristicScorerDetector:
                 f"encryption stripped rather than tunnelled. "
                 f"All subscriber calls, SMS and data accessible to operator."
             ),
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.8",
+            academic_source="IMSI Catchers Survey 2015 §4.1.8",
         )
 
     def _h9_persistence(self, ctx: dict) -> HeuristicResult:
@@ -803,7 +803,7 @@ class HeuristicScorerDetector:
                     f"Amateur/criminal deployments are impractical beyond days or weeks."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.9 (inverted); "
+                    "IMSI Catchers Survey 2015 §4.1.9 (inverted); "
                     "Sumailov 2023 (Univ. Tartu BSc)"
                 ),
             )
@@ -820,7 +820,7 @@ class HeuristicScorerDetector:
                     f"run against full archive for 506-day total confirmation."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.9 (inverted)"
+                    "IMSI Catchers Survey 2015 §4.1.9 (inverted)"
                 ),
             )
         return HeuristicResult(
@@ -832,7 +832,7 @@ class HeuristicScorerDetector:
                 f"Run --dir against full capture archive for 506-day total "
                 f"persistence scoring."
             ),
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.9",
+            academic_source="IMSI Catchers Survey 2015 §4.1.9",
         )
 
     def _h10_lac_change(self, ctx: dict) -> HeuristicResult:
@@ -860,7 +860,7 @@ class HeuristicScorerDetector:
                     f"physically impossible from independent legitimate towers."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.10; "
+                    "IMSI Catchers Survey 2015 §4.1.10; "
                     "Dabrowski et al. 2014"
                 ),
                 yaicd_param="P10_cross_carrier_release",
@@ -882,7 +882,7 @@ class HeuristicScorerDetector:
                     f"Direction Finding Transportable Unit')."
                 ),
                 academic_source=(
-                    "IMSI Catchers Survey 2015 Ã‚Â§4.1.10; "
+                    "IMSI Catchers Survey 2015 §4.1.10; "
                     "Dabrowski et al. 2014; "
                     "Harris GCSD Price List 2008"
                 ),
@@ -899,7 +899,7 @@ class HeuristicScorerDetector:
                     f"{lac_n} Location Update Request events. "
                     f"Elevated LAU frequency may indicate LAC manipulation."
                 ),
-                academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.10",
+                academic_source="IMSI Catchers Survey 2015 §4.1.10",
                 yaicd_param="P9_unusual_lac",
                 yaicd_score=0.5,
             )
@@ -909,6 +909,6 @@ class HeuristicScorerDetector:
             label="Changing/Inconsistent LAC",
             status="NOT_DETECTED",
             evidence="No anomalous LAC change patterns detected in this batch.",
-            academic_source="IMSI Catchers Survey 2015 Ã‚Â§4.1.10",
+            academic_source="IMSI Catchers Survey 2015 §4.1.10",
         )
 

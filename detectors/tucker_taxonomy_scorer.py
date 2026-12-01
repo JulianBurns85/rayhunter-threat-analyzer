@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-TuckerTaxonomyScorer â€” Scores against all 53 IMSI-exposing messages.
+TuckerTaxonomyScorer — Scores against all 53 IMSI-exposing messages.
 
 Tucker et al. NDSS 2025 documented 53 distinct NAS/RRC messages that
 expose the IMSI in commercial LTE networks. This module scores how many
@@ -34,22 +34,22 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from detectors.base import BaseDetector, make_finding
 
 
-# Tucker et al. NDSS 2025 â€” 53 IMSI-exposing messages
+# Tucker et al. NDSS 2025 — 53 IMSI-exposing messages
 # Format: (msg_id, category, message_name, keywords, description)
 TUCKER_MESSAGES = [
-    # Category A â€” Always expose IMSI
+    # Category A — Always expose IMSI
     (1,  "A", "Identity Request (IMSI)",         ["identityrequest", "identity request"],           "Direct IMSI request"),
     (2,  "A", "Attach Request (IMSI)",            ["attachrequest", "attach request"],               "IMSI in attach"),
     (3,  "A", "Identity Response (IMSI)",         ["identityresponse", "identity response"],         "IMSI response"),
     (4,  "A", "EMM Information (IMSI leak)",      ["emminformation", "emm information"],             "EMM info leak"),
     (5,  "A", "Authentication Failure (IMSI)",    ["authenticationfailure", "auth failure"],         "Auth failure exposes IMSI"),
-    (6,  "A", "Authentication Reject (â†’IMSI)",    ["authenticationreject", "authentication reject"], "Auth reject forces IMSI"),
-    (7,  "A", "Attach Reject â†’ IMSI",             ["attachreject", "attach reject"],                 "Attach reject IMSI harvest"),
-    (8,  "A", "TAU Reject â†’ IMSI",                ["trackingareaupdatereject", "tau reject"],        "TAU reject IMSI harvest"),
-    (9,  "A", "Service Reject â†’ IMSI",            ["servicereject", "service reject"],               "Service reject IMSI"),
+    (6,  "A", "Authentication Reject (→IMSI)",    ["authenticationreject", "authentication reject"], "Auth reject forces IMSI"),
+    (7,  "A", "Attach Reject → IMSI",             ["attachreject", "attach reject"],                 "Attach reject IMSI harvest"),
+    (8,  "A", "TAU Reject → IMSI",                ["trackingareaupdatereject", "tau reject"],        "TAU reject IMSI harvest"),
+    (9,  "A", "Service Reject → IMSI",            ["servicereject", "service reject"],               "Service reject IMSI"),
     (10, "A", "Detach Request (IMSI)",             ["detachrequest", "detach request"],               "Detach exposes IMSI"),
 
-    # Category B â€” Context-dependent IMSI exposure
+    # Category B — Context-dependent IMSI exposure
     (11, "B", "RRC Connection Setup",             ["rrcconnectionsetup", "rrc connection setup"],    "Session initiation"),
     (12, "B", "RRC Connection Setup Complete",    ["rrcconnectionsetupcomplete"],                    "Session complete"),
     (13, "B", "RRC Connection Reconfiguration",   ["rrcconnectionreconfiguration"],                  "Reconfiguration"),
@@ -71,9 +71,9 @@ TUCKER_MESSAGES = [
     (29, "B", "System Information Block 4",       ["sib4", "systeminfoblocktype4"],                  "Neighbour ext."),
     (30, "B", "System Information Block 5",       ["sib5", "systeminfoblocktype5"],                  "Inter-freq neigh"),
 
-    # Category C â€” Attack-specific IMSI exposure
+    # Category C — Attack-specific IMSI exposure
     (31, "C", "EMM Status (forced)",              ["emmstatus", "emm status"],                       "EMM status force"),
-    (32, "C", "GUTI Reallocation Command",        ["gutireallocation", "guti reallocation"],         "GUTIâ†’IMSI"),
+    (32, "C", "GUTI Reallocation Command",        ["gutireallocation", "guti reallocation"],         "GUTI→IMSI"),
     (33, "C", "GUTI Reallocation Complete",       ["gutireallocComplete", "guti realloc complete"],  "GUTI realloc done"),
     (34, "C", "Service Request (IMSI)",           ["servicerequest", "service request"],             "Service IMSI"),
     (35, "C", "Extended Service Request",         ["extendedservicerequest", "extended service"],    "Extended service"),
@@ -98,8 +98,8 @@ TUCKER_MESSAGES = [
 ]
 
 # Tucker et al. baseline distributions
-COURT_EVENT_IER_MEDIAN = 28.6   # % â€” from Tucker et al. confirmed court events
-LEGITIMATE_IER_MAX     = 15.0   # % â€” maximum IER in legitimate network sample
+COURT_EVENT_IER_MEDIAN = 28.6   # % — from Tucker et al. confirmed court events
+LEGITIMATE_IER_MAX     = 15.0   # % — maximum IER in legitimate network sample
 
 
 class TuckerTaxonomyScorer(BaseDetector):
@@ -110,7 +110,7 @@ class TuckerTaxonomyScorer(BaseDetector):
 
     name = "TuckerTaxonomyScorer"
     description = (
-        "Tucker et al. NDSS 2025 â€” 53-message IMSI exposure taxonomy scorer. "
+        "Tucker et al. NDSS 2025 — 53-message IMSI exposure taxonomy scorer. "
         "Calculates formal IER and per-message attribution."
     )
 
@@ -173,7 +173,7 @@ class TuckerTaxonomyScorer(BaseDetector):
         exceeds_legit = ier > LEGITIMATE_IER_MAX
 
         evidence = [
-            f"Tucker et al. NDSS 2025 â€” 53-Message IMSI Exposure Taxonomy",
+            f"Tucker et al. NDSS 2025 — 53-Message IMSI Exposure Taxonomy",
             f"",
             f"CONFIRMED MESSAGES: {n_confirmed}/53",
             f"  Category A (always expose IMSI): {cat_a_confirmed}/{total_cat_a}",
@@ -195,23 +195,23 @@ class TuckerTaxonomyScorer(BaseDetector):
         # Category A
         cat_a_msgs = [m for m in confirmed_msgs if m["cat"] == "A"]
         if cat_a_msgs:
-            evidence.append(f"  [Category A â€” Always expose IMSI]")
+            evidence.append(f"  [Category A — Always expose IMSI]")
             for m in cat_a_msgs:
-                evidence.append(f"    #{m['id']:02d} âœ… {m['name']} ({m['count']:,} events)")
+                evidence.append(f"    #{m['id']:02d} ✅ {m['name']} ({m['count']:,} events)")
 
         # Category C (most forensically significant)
         cat_c_msgs = [m for m in confirmed_msgs if m["cat"] == "C"]
         if cat_c_msgs:
-            evidence.append(f"  [Category C â€” Attack-specific]")
+            evidence.append(f"  [Category C — Attack-specific]")
             for m in cat_c_msgs:
-                evidence.append(f"    #{m['id']:02d} âœ… {m['name']} ({m['count']:,} events)")
+                evidence.append(f"    #{m['id']:02d} ✅ {m['name']} ({m['count']:,} events)")
 
         # Category B
         cat_b_msgs = [m for m in confirmed_msgs if m["cat"] == "B"]
         if cat_b_msgs:
-            evidence.append(f"  [Category B â€” Context-dependent]")
+            evidence.append(f"  [Category B — Context-dependent]")
             for m in cat_b_msgs[:10]:
-                evidence.append(f"    #{m['id']:02d} âœ… {m['name']} ({m['count']:,} events)")
+                evidence.append(f"    #{m['id']:02d} ✅ {m['name']} ({m['count']:,} events)")
             if len(cat_b_msgs) > 10:
                 evidence.append(f"    ... and {len(cat_b_msgs)-10} more")
 
@@ -231,7 +231,7 @@ class TuckerTaxonomyScorer(BaseDetector):
         findings.append(make_finding(
             detector=self.name,
             title=(
-                f"Tucker Taxonomy â€” {n_confirmed}/53 Messages Confirmed â€” "
+                f"Tucker Taxonomy — {n_confirmed}/53 Messages Confirmed — "
                 f"IER={ier:.1f}% "
                 f"({'EXCEEDS' if exceeds_court else 'BELOW'} court median {COURT_EVENT_IER_MEDIAN}%)"
             ),
@@ -249,7 +249,7 @@ class TuckerTaxonomyScorer(BaseDetector):
             severity=severity,
             confidence=confidence,
             technique=(
-                "Tucker et al. NDSS 2025 53-message IMSI exposure taxonomy â€” "
+                "Tucker et al. NDSS 2025 53-message IMSI exposure taxonomy — "
                 "formal IER calculation and per-message attribution"
             ),
             evidence=evidence,
@@ -266,7 +266,7 @@ class TuckerTaxonomyScorer(BaseDetector):
                 "5. p<<0.005 significance level suitable for expert witness testimony."
             ),
             spec_ref=(
-                "Tucker et al. NDSS 2025 â€” SnoopDog: Exposing IMSI-Catcher Attacks; "
+                "Tucker et al. NDSS 2025 — SnoopDog: Exposing IMSI-Catcher Attacks; "
                 "3GPP TS 24.301 (NAS procedures); 3GPP TS 36.331 (RRC procedures)"
             ),
         ))
