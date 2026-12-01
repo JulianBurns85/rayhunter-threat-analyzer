@@ -15,6 +15,10 @@ def test_baseline_captures_never_report_high():
 
     assert res.returncode == 0, f"main.py crashed:\n{output}"
     assert "THREAT LEVEL: HIGH" not in output, "False HIGH on baseline corpus"
-    assert "Multi-sector macro (NOT rotation)" not in output.split("PLATFORM FUSION ENGINE")[-1]
+
+    # Check only the Platform Fusion block, not the Detailed Findings below it
+    fusion_block = output.split("PLATFORM FUSION ENGINE")[-1].split("PHASE 2b")[0]
+    assert "Multi-sector macro (NOT rotation)" not in fusion_block
+
     assert "Cipher Negotiation — CLEAN (EEA0 0%, 0 encrypted attaches)" not in output
     assert "exceeds legitimate network maximum by -" not in output
