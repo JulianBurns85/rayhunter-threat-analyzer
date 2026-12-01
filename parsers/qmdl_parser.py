@@ -87,7 +87,7 @@ class QmdlParser:
         return self._parse_raw_frames(filepath)
 
     def _parse_via_scat(self, filepath: str) -> List[Dict]:
-        """Convert QMDL to PCAP via SCAT, then use PcapParser."""
+        """Convert QMDL to PCAP via SCAT with deep NAS/RRC layers, then use PcapParser."""
         from parsers.pcap_parser import PcapParser
 
         with tempfile.NamedTemporaryFile(suffix=".pcap", delete=False) as tmp:
@@ -97,9 +97,15 @@ class QmdlParser:
             import sys
             result = subprocess.run(
                 [sys.executable, "-m", "scat",
-                 "-t", "qc", "-d", filepath,
+                 "-t", "qc",
+                 "-d", filepath,
+                 "-L", "nas,rrc,pdcp,rlc",
+                 "--events",
+                 "--msgs",
                  "-F", tmp_path],
-                capture_output=True, timeout=120, text=True
+                capture_output=True,
+                timeout=300,
+                text=True
             )
             if result.returncode != 0:
                 print(f"    [WARN] SCAT conversion failed: {result.stderr[:200]}")
