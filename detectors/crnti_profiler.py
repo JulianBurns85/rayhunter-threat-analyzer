@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-CRNTITargetProfiler — Detects selective targeting via C-RNTI analysis.
+CRNTITargetProfiler â€” Detects selective targeting via C-RNTI analysis.
 
 C-RNTIs (Cell Radio Network Temporary Identifiers) are temporary IDs
 assigned per RRC session. The handover injection findings already
-capture them — this module analyses them to answer:
+capture them â€” this module analyses them to answer:
 
 "Is the operator targeting a specific device, or sweeping everyone?"
 
@@ -17,7 +17,7 @@ Selective targeting evidence:
 This changes the legal characterisation entirely:
 Mass surveillance vs targeted individual surveillance.
 
-Reference: 3GPP TS 36.331 — C-RNTI assigned at RRC connection setup.
+Reference: 3GPP TS 36.331 â€” C-RNTI assigned at RRC connection setup.
 """
 
 from collections import defaultdict, Counter
@@ -38,7 +38,7 @@ class CRNTITargetProfiler(BaseDetector):
 
     name = "CRNTITargetProfiler"
     description = (
-        "C-RNTI target profiling — determines whether surveillance is "
+        "C-RNTI target profiling â€” determines whether surveillance is "
         "targeted at specific devices or broad mass collection"
     )
 
@@ -125,7 +125,6 @@ class CRNTITargetProfiler(BaseDetector):
         mean_appearances = total_events / total_unique if total_unique > 0 else 0
         is_targeted = (
             len(repeat_targets) > 0 or
-            total_unique <= self.TARGETED_MAX_UNIQUE or
             len(harvest_chains) > 0
         )
 
@@ -140,7 +139,7 @@ class CRNTITargetProfiler(BaseDetector):
             f"Unique C-RNTIs observed: {total_unique}",
             f"Total C-RNTI events: {total_events:,}",
             f"Mean appearances per C-RNTI: {mean_appearances:.1f}",
-            f"Repeated targets (≥{self.MIN_TARGET_APPEARANCES}x): {len(repeat_targets)}",
+            f"Repeated targets (â‰¥{self.MIN_TARGET_APPEARANCES}x): {len(repeat_targets)}",
             f"Harvest chain sequences: {len(harvest_chains)}",
             f"C-RNTIs with ProSe proximity tracking: {len(prose_crnti)}",
             f"",
@@ -174,7 +173,7 @@ class CRNTITargetProfiler(BaseDetector):
                     ).isoformat() if chain["harvest_ts"] else "unknown"
                     evidence.append(
                         f"  C-RNTI={chain['crnti']}: "
-                        f"{chain['setup_count']} setup(s) → IMSI harvest at {ts_str}"
+                        f"{chain['setup_count']} setup(s) â†’ IMSI harvest at {ts_str}"
                     )
                     seen.add(chain["crnti"])
 
@@ -189,7 +188,7 @@ class CRNTITargetProfiler(BaseDetector):
         for crnti, evs in top_crnti:
             evidence.append(f"  {crnti}: {len(evs)} events")
 
-        severity = "CRITICAL" if (harvest_chains and repeat_targets) else "HIGH" if repeat_targets else "MEDIUM"
+        severity = "CRITICAL" if (harvest_chains and repeat_targets) else "HIGH" if repeat_targets else ("MEDIUM" if harvest_chains else "INFO")
         confidence = "CONFIRMED" if len(repeat_targets) >= 2 else "PROBABLE"
 
         targeting_type = "TARGETED INDIVIDUAL SURVEILLANCE" if is_targeted else "MASS COLLECTION SWEEP"
@@ -197,7 +196,7 @@ class CRNTITargetProfiler(BaseDetector):
         findings.append(make_finding(
             detector=self.name,
             title=(
-                f"C-RNTI Target Profile — {targeting_type} — "
+                f"C-RNTI Target Profile â€” {targeting_type} â€” "
                 f"{len(repeat_targets)} Repeat Target(s) | "
                 f"{len(harvest_chains)} Harvest Chain(s)"
             ),
@@ -212,26 +211,26 @@ class CRNTITargetProfiler(BaseDetector):
             severity=severity,
             confidence=confidence,
             technique=(
-                "C-RNTI frequency analysis — repeat targeting, harvest chain "
+                "C-RNTI frequency analysis â€” repeat targeting, harvest chain "
                 "detection, ProSe correlation"
             ),
             evidence=evidence,
             hardware_hint=(
-                "Selective targeting requires active session management — "
+                "Selective targeting requires active session management â€” "
                 "not possible with passive SDR or misconfigured repeater."
                 if is_targeted else
-                "Mass collection pattern — consistent with area sweep mode."
+                "Mass collection pattern â€” consistent with area sweep mode."
             ),
             action=(
                 "1. Repeat C-RNTI targets indicate specific device(s) under sustained surveillance.\n"
-                "2. Harvest chain sequences prove setup → IMSI extraction workflow.\n"
+                "2. Harvest chain sequences prove setup â†’ IMSI extraction workflow.\n"
                 "3. Include in AFP submission as evidence of targeted individual surveillance.\n"
                 "4. Cross-reference top C-RNTIs with operator rhythm for session timing.\n"
                 "5. ProSe-tracked C-RNTIs have had real-time location tracking applied."
             ),
             spec_ref=(
-                "3GPP TS 36.331 §5.3.3 (C-RNTI assignment at RRC setup); "
-                "TS 36.300 §22 (ProSe); Tucker et al. NDSS 2025"
+                "3GPP TS 36.331 Â§5.3.3 (C-RNTI assignment at RRC setup); "
+                "TS 36.300 Â§22 (ProSe); Tucker et al. NDSS 2025"
             ),
         ))
 

@@ -188,19 +188,28 @@ class CipherNegotiationSequenceAnalyser(BaseDetector):
                 )
             findings.append(make_finding(
                 detector=self.name,
-                title=f"Cipher Negotiation — CLEAN (EEA0 0%, {completed_encrypted} encrypted attaches)",
+                title=(f"Cipher Negotiation — CLEAN (EEA0 0%, {completed_encrypted} encrypted attaches)" if completed_encrypted > 0 else "Cipher Negotiation — NOT TESTABLE (EEA0 0%, 0 encrypted attaches)"),
                 description=(
-                    f"Across {len(sessions)} reconstructed sessions and "
-                    f"{len(smc_events)} SecurityModeCommand events, EEA0 null-cipher "
-                    f"was selected 0 times and no pre-security IMSI exposure or "
-                    f"network authentication-reject harvest was observed. This cipher "
-                    f"posture is consistent with a legitimate encrypted LTE network."
+                    (
+                        f"Across {len(sessions)} reconstructed sessions and "
+                        f"{len(smc_events)} SecurityModeCommand events, EEA0 null-cipher "
+                        f"was selected 0 times and no pre-security IMSI exposure or "
+                        f"network authentication-reject harvest was observed. This cipher "
+                        f"posture is consistent with a legitimate encrypted LTE network."
+                    )
+                    if completed_encrypted > 0
+                    else (
+                        f"Across {len(sessions)} reconstructed sessions and "
+                        f"{len(smc_events)} SecurityModeCommand events, 0 completed "
+                        f"encrypted attaches were observed. Cipher posture is NOT TESTABLE "
+                        f"from this capture set (no security procedure completed)."
+                    )
                 ),
                 severity="INFO",
                 confidence="CONFIRMED",
                 technique="Cipher negotiation posture assessment (exculpatory baseline)",
                 evidence=evidence,
-                hardware_hint="Consistent with legitimate carrier encryption (AES EEA2/EIA2).",
+                hardware_hint=("Consistent with legitimate carrier encryption (AES EEA2/EIA2)." if completed_encrypted > 0 else "Unverified (0 completed encrypted attaches)."),
                 action=(
                     "1. No cipher-based attack indicator. Do NOT cite as an attack.\n"
                     "2. Retain as the encrypted-baseline reference for this capture set."

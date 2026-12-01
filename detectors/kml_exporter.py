@@ -134,10 +134,10 @@ class KMLExporter(BaseDetector):
             confidence="CONFIRMED",
             technique="KML geographic export — rogue CID locations and TA distance rings",
             evidence=evidence,
-            hardware_hint="Geographic evidence placing rogue transmitters at neighbouring property.",
+            hardware_hint="KML export of recorded cell coordinates (verify against OpenCelliD/carrier macro locations).",
             action=(
                 f"1. Open {fname} in Google Earth for immediate visual evidence.\n"
-                "2. Screenshot the map for inclusion in AFP/TIO submissions.\n"
+                "2. Verify plotted coordinates against current-session GPS fixes before drawing conclusions.\n"
                 "3. The movement corridor shows the platform closing on subject address over 8 months.\n"
                 "4. TA rings provide probabilistic transmitter location bounds.\n"
                 "5. Share with legal counsel for non-technical presentation."
