@@ -1,6 +1,5 @@
 # ============================================================
 # rayhunter-threat-analyzer .gitignore
-# ============================================================
 
 # --- Python ---
 __pycache__/
@@ -17,19 +16,16 @@ dist/
 build/
 *.egg-info/
 .eggs/
-
 # --- Case output files — NEVER commit these ---
 # Exhibit files
 exhibit_*.txt
 exhibit_*.json
-
 # Warrant and submission documents
 warrant_*.txt
 AFP_*.txt
 afp_master_submission.py
 *_submission_*.txt
 *_submission_*.json
-
 # Analysis outputs (run locally, share via Drive)
 *.html
 report_*.json
@@ -39,10 +35,8 @@ forensic_report_*.json
 *_dossier.txt
 *_dossier.json
 rsrp_castnet_report.txt
-
 # Archive folder
 archive/
-
 # --- Capture data — never commit raw RF captures ---
 *.ndjson
 *.pcap
@@ -54,52 +48,39 @@ archive/
 captures/
 data/
 raw/
-
 # --- Keys, credentials ---
 *.key
 *.pem
 *.env
 secrets.yaml
 config_local.yaml
-
 # --- OS ---
 .DS_Store
 Thumbs.db
 desktop.ini
-
 # --- IDE ---
 .vscode/
 .idea/
 *.swp
 *.swo
-
 # Reports and maps - move to C:\RH\reports
 rayhunter_report_*.json
 rayhunter_forensic_map_*.kml
 sha256_manifest_*.json
 sha256_manifest_*.txt
-
 # Patch and fix scripts - working files only
 patch_*.py
 fix_*.py
 register_*.py
 check_*.py
-
 # Config with API keys - use config.yaml.example instead
 # config.yaml
-
 # Bug reports - sensitive
 C:\RH\BugReports\
-
 webui/
-
 # Generated reports � never commit
-rayhunter_report_*.json
 rayhunter_report_*.json.sha256.seal
 *.seal
-rayhunter_forensic_map_*.kml
-
-
 # Local capture sets, triage outputs & archives
 raymum4*/
 _archive_duplicates/
@@ -107,10 +88,13 @@ run*.txt
 identity_triage*.csv
 dropped_*.csv
 unsynced_clock.csv
-
 # Local PowerShell triage scripts
 *.ps1
-
 # Generated report artifacts & local diagnostics
 rayhunter_report*.zip
 scat_diag/
+bugreport-*
+dumpstate_*
+main_entry.txt
+version.txt
+scat/
