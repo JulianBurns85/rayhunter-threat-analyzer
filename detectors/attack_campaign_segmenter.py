@@ -243,7 +243,7 @@ class AttackCampaignSegmenter(BaseDetector):
             ),
             evidence=evidence,
             hardware_hint=(
-                f"Sustained multi-campaign surveillance across "
+                f"Temporal campaign span across "
                 f"{(min(ts_events[-1][0],_VALID_MAX)-max(ts_events[0][0],_VALID_MIN))/86400:.0f} days. "
                 f"Not consistent with testing or accidental interference."
             ),

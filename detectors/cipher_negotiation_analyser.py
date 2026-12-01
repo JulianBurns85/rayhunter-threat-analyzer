@@ -188,7 +188,7 @@ class CipherNegotiationSequenceAnalyser(BaseDetector):
                 )
             findings.append(make_finding(
                 detector=self.name,
-                title=f"Cipher Negotiation — CLEAN (EEA0 0%, {completed_encrypted} encrypted attaches)",
+                title=(f"Cipher Negotiation — CLEAN (EEA0 0%, {completed_encrypted} encrypted attaches)" if completed_encrypted > 0 else "Cipher Negotiation — NOT TESTABLE (EEA0 0%, 0 encrypted attaches)"),
                 description=(
                     f"Across {len(sessions)} reconstructed sessions and "
                     f"{len(smc_events)} SecurityModeCommand events, EEA0 null-cipher "

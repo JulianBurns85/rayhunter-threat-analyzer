@@ -109,13 +109,21 @@ class ThreatReporter:
             sev = f.get("severity", "INFO")
             severity_counts[sev] = severity_counts.get(sev, 0) + 1
 
-        if severity_counts.get("CRITICAL", 0) > 0:
+        elevating_sevs = set()
+        for f in findings_sorted:
+            prov = str(f.get("provenance", "MEASURED")).upper()
+            title_l = str(f.get("title", "")).lower()
+            is_downgraded = ("not rotation" in title_l) or ("downgraded" in title_l)
+            if prov == "MEASURED" and not is_downgraded:
+                elevating_sevs.add(f.get("severity", "INFO"))
+
+        if "CRITICAL" in elevating_sevs:
             threat_level = "CRITICAL"
-        elif severity_counts.get("HIGH", 0) > 0:
+        elif "HIGH" in elevating_sevs:
             threat_level = "HIGH"
-        elif severity_counts.get("MEDIUM", 0) > 0:
+        elif "MEDIUM" in elevating_sevs:
             threat_level = "MEDIUM"
-        elif severity_counts.get("LOW", 0) > 0:
+        elif "LOW" in elevating_sevs:
             threat_level = "LOW"
         else:
             threat_level = "CLEAN"
@@ -126,8 +134,9 @@ class ThreatReporter:
 
         confirmed = [
             f for f in findings_sorted
-            if f.get("confidence") == "CONFIRMED" and
-            f.get("severity") in ("CRITICAL", "HIGH")
+            if f.get("confidence") == "CONFIRMED"
+            and f.get("severity") in ("CRITICAL", "HIGH")
+            and str(f.get("provenance", "MEASURED")).upper() == "MEASURED"
         ]
 
         # ── v2.3: Session correlation ─────────────────────────────────

@@ -255,7 +255,7 @@ class TuckerTaxonomyScorer(BaseDetector):
             evidence=evidence,
             hardware_hint=(
                 f"IER {ier:.1f}% consistent with confirmed IMSI catcher deployment. "
-                f"Exceeds legitimate network maximum by {ier_vs_legit:.1f}%."
+                (f"Exceeds legitimate network maximum by {ier_vs_legit:.1f}%." if ier_vs_legit > 0 else f"Below legitimate network maximum by {abs(ier_vs_legit):.1f}%.")
             ),
             action=(
                 "1. Cite Tucker et al. NDSS 2025 formally in AFP submission.\n"
