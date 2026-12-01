@@ -24,3 +24,9 @@ def test_baseline_captures_never_report_high():
     assert "Cipher Negotiation — CLEAN (EEA0 0%, 0 encrypted attaches)" not in flat
     assert "Cipher posture is NOT TESTABLE" in flat
     assert "exceeds legitimate network maximum by -" not in flat
+
+    # Neutral wording checks
+    assert "becoming more aggressive" not in flat
+    assert "conscious operational response" not in flat
+    assert "neighbouring property" not in flat
+    assert "AFP submission" not in flat

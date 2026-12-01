@@ -258,7 +258,7 @@ class TuckerTaxonomyScorer(BaseDetector):
                 (f"Exceeds legitimate network maximum by {ier_vs_legit:.1f}%." if ier_vs_legit > 0 else f"Below legitimate network maximum by {abs(ier_vs_legit):.1f}%.")
             ),
             action=(
-                "1. Cite Tucker et al. NDSS 2025 formally in AFP submission.\n"
+                "1. Interpret IER in context of total NAS message count and SIM registration state.\n"
                 "2. IER of " + f"{ier:.1f}% {'exceeds' if exceeds_court else 'is below'} court event median ({COURT_EVENT_IER_MEDIAN}%).\n"
                 "3. Category A message confirmations are the strongest individual evidence.\n"
                 "4. Include per-message table in evidence package.\n"
